@@ -1,0 +1,56 @@
+name: Copilot Setup Steps
+
+# Prepares the environment the GitHub Copilot coding agent works in, so it can
+# build, lint, and run tests without setting up dependencies itself. Mirrors the
+# tool versions used by ci-pipeline.yml (Python 3.12, Node 20, pnpm 10).
+#
+# The job MUST be named `copilot-setup-steps` for Copilot to pick it up.
+# It also runs on demand / when this file changes so the setup can be validated.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install Python dependencies
+        run: |
+          uv sync
+          uv pip install -r tests/unit/requirements-test.txt
+          uv pip install pre-commit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile || pnpm install
